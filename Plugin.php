@@ -38,6 +38,11 @@ class Plugin extends Base
         $this->route->addRoute('scheduler/settings', 'SchedulerController', 'settings', 'SchedulerPlugin');
         $this->route->addRoute('scheduler/save', 'SchedulerController', 'save', 'SchedulerPlugin');
         $this->route->addRoute('scheduler/run', 'SchedulerController', 'run', 'SchedulerPlugin');
+        $this->route->addRoute('scheduler/run/confirm', 'SchedulerController', 'confirmRun', 'SchedulerPlugin');
+
+        $this->hook->on('kit:modules', static fn (string $controller, ?string $plugin): array =>
+            $controller === 'SchedulerController' && $plugin === 'SchedulerPlugin' ? ['settings'] : []
+        );
 
         // Admin log routes + per-project toggle route.
         $this->route->addRoute('scheduler/log', 'SchedulerController', 'log', 'SchedulerPlugin');
@@ -59,7 +64,7 @@ class Plugin extends Base
         $this->eventManager->register('scheduler.tasks.rescheduled', t('Automatically rescheduled tasks'));
         $this->template->setTemplateOverride('event/scheduler_tasks_rescheduled', 'SchedulerPlugin:event/tasks_rescheduled');
 
-        // Tiny sitewide CSS (badge + activity marker) — mirrors DependencyPlugin's decision.
+        // Sitewide CSS for the calendar badge, activity marker and project sidebar toggle.
         $this->hook->on('template:layout:css', array('template' => 'plugins/SchedulerPlugin/Assets/css/scheduler.css'));
 
         // CalendarPlugin's calendarEventDecorators extension point (soft dependency —

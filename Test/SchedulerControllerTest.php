@@ -2,6 +2,10 @@
 
 require_once 'tests/units/Base.php';
 
+use Kanboard\Core\Controller\AccessForbiddenException;
+use Kanboard\Core\Http\Request;
+use Kanboard\Core\Http\Response;
+use Kanboard\Plugin\SchedulerPlugin\Controller\SchedulerController;
 use Kanboard\Plugin\SchedulerPlugin\Model\SchedulerRunner;
 use Kanboard\Plugin\SchedulerPlugin\Model\SchedulerConfigModel;
 use Kanboard\Model\ProjectModel;
@@ -20,18 +24,79 @@ class SchedulerControllerTest extends Base
         $this->container['schedulerRunner'] = function ($c) { return new SchedulerRunner($c); };
     }
 
-    public function testManualDryRunProducesCountWithoutWriting()
+    public function testRunNowRefusesWithoutConfirmation(): void
     {
-        $cfg = new SchedulerConfigModel($this->container);
-        $this->container['configModel']->save([SchedulerConfigModel::MASTER => '1', SchedulerConfigModel::WORKING_DAYS => '1,2,3,4,5,6,7']);
-        $p = new ProjectModel($this->container);
-        $tc = new TaskCreationModel($this->container);
-        $pid = $p->create(['name' => 'P']);
-        $cfg->setProjectEnabled($pid, true);
-        $tc->create(['project_id' => $pid, 'title' => 'o', 'date_due' => (int) (new \DateTime('today'))->getTimestamp() - 5 * 86400]);
+        [$taskId, $due] = $this->createOverdueTask();
+        $this->setRunRequest('POST');
+        try {
+            (new SchedulerController($this->container))->run();
+            $refused = false;
+        } catch (AccessForbiddenException) {
+            $refused = true;
+        }
 
-        $result = $this->container['schedulerRunner']->run(['dry_run' => true, 'trigger' => 'manual']);
-        $this->assertSame(1, $result['total_moved']);
+        $this->assertSame($due, (int) $this->container['taskFinderModel']->getById($taskId)['date_due']);
+        $this->assertCount(0, $this->container['db']->table('scheduler_runs')->findAll());
+        $this->assertTrue($refused);
+    }
+
+    public function testRunNowRefusesGet(): void
+    {
+        $this->setRunRequest('GET', ['confirmed' => '1']);
+        $this->expectException(AccessForbiddenException::class);
+        (new SchedulerController($this->container))->run();
+    }
+
+    public function testConfirmedRunNowMovesTasks(): void
+    {
+        [$taskId] = $this->createOverdueTask();
+        $this->setRunRequest('POST', ['confirmed' => '1']);
+        (new SchedulerController($this->container))->run();
+
+        $this->assertSame(strtotime('today'), (int) $this->container['taskFinderModel']->getById($taskId)['date_due']);
+        $this->assertCount(1, $this->container['db']->table('scheduler_moves')->findAll());
+    }
+
+    public function testManualDryRunProducesCountWithoutWriting(): void
+    {
+        [$taskId, $due] = $this->createOverdueTask();
+        $this->setRunRequest('POST', [], ['dry_run' => '1']);
+        (new SchedulerController($this->container))->run();
+
+        $this->assertSame('Dry run: 1 task(s) would be rescheduled.', $this->container['flash']->getMessage('success'));
+        $this->assertSame($due, (int) $this->container['taskFinderModel']->getById($taskId)['date_due']);
         $this->assertCount(0, $this->container['db']->table('scheduler_moves')->findAll());
+    }
+
+    public function testConfirmRunRequiresAdmin(): void
+    {
+        $this->expectException(AccessForbiddenException::class);
+        (new SchedulerController($this->container))->confirmRun();
+    }
+
+    private function createOverdueTask(): array
+    {
+        $this->container['configModel']->save([
+            SchedulerConfigModel::MASTER => '1',
+            SchedulerConfigModel::WORKING_DAYS => '1,2,3,4,5,6,7',
+        ]);
+        $project = (new ProjectModel($this->container))->create(['name' => 'P']);
+        $this->container['schedulerConfigModel']->setProjectEnabled($project, true);
+        $due = strtotime('5 days ago midnight');
+        $task = (new TaskCreationModel($this->container))->create([
+            'project_id' => $project, 'title' => 'Overdue', 'date_due' => $due,
+        ]);
+        return [$task, $due];
+    }
+
+    private function setRunRequest(string $method, array $post = [], array $query = []): void
+    {
+        $this->container['userSession']->initialize($this->container['userModel']->getByUsername('admin'));
+        $post['csrf_token'] = $this->container['token']->getCSRFToken();
+        $this->container['request'] = new Request($this->container, [
+            'REQUEST_METHOD' => $method,
+            'SCRIPT_NAME' => '/index.php',
+        ], $query, $post);
+        $this->container['response'] = $this->createMock(Response::class);
     }
 }

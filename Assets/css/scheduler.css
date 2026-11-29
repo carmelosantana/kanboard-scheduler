@@ -2,3 +2,8 @@
 .cal-ev .sch-moved,
 .fc-daygrid-event .sch-moved { margin-left: .15em; }
 .activity-title span[title] { margin-right: .25em; }
+.sch-toggle {
+    display: inline;
+
+    & > button { padding: 0; }
+}

@@ -9,6 +9,7 @@
     "php_version": ">=8.4",
     "recommends": [
         { "plugin": "CalendarPlugin", "min_version": "1.1.0", "reason": "shows the auto-moved badge on calendar events" },
-        { "plugin": "DependencyPlugin", "reason": "lets the scheduler skip blocked tasks" }
+        { "plugin": "DependencyPlugin", "reason": "lets the scheduler skip blocked tasks" },
+        { "plugin": "Harbor", "min_version": "2.3.0", "reason": "settings page follows the suite's design system" }
     ]
 }

@@ -55,12 +55,25 @@ class SchedulerController extends BaseController
         $this->response->redirect($this->helper->url->to('SchedulerController', 'settings', array('plugin' => 'SchedulerPlugin')));
     }
 
+    public function confirmRun()
+    {
+        $this->requireAdmin();
+        $this->response->html($this->template->render('SchedulerPlugin:config/run_confirm'));
+    }
+
     public function run()
     {
         $this->requireAdmin();
+        if (! $this->request->isPost()) {
+            throw new AccessForbiddenException();
+        }
         $this->checkCSRFForm();
 
         $dryRun = $this->request->getStringParam('dry_run') === '1';
+        if (! $dryRun && $this->request->getRawValue('confirmed') !== '1') {
+            throw new AccessForbiddenException();
+        }
+
         $result = $this->schedulerRunner->run(array('dry_run' => $dryRun, 'trigger' => 'manual'));
 
         if ($dryRun) {

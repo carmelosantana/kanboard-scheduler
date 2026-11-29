@@ -2,6 +2,12 @@
 
 All notable changes to the SchedulerPlugin will be documented in this file.
 
+## [Unreleased]
+
+### Changed
+- Scheduler settings use the Harbor settings kit when Harbor is installed.
+- Run now asks for confirmation before rescheduling tasks. Preview remains a dry run.
+
 ## [1.0.1] - 2026-11-25
 
 ### Fixed
