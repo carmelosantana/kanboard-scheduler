@@ -2,7 +2,7 @@
 
 All notable changes to the SchedulerPlugin will be documented in this file.
 
-## [Unreleased]
+## 1.1.0 — 2026-11-30
 
 ### Changed
 - Scheduler settings use the Harbor settings kit when Harbor is installed.
