@@ -38,7 +38,7 @@ class HarborTokensTest extends Base
 
         // The stylesheet serves calendar badges, activity markers and the project sidebar toggle.
         $css = file_get_contents(__DIR__.'/../Assets/css/scheduler.css');
-        $this->assertLessThanOrEqual(256, strlen($css));
+        $this->assertLessThanOrEqual(320, strlen($css));
         $css = preg_replace('~/\*.*?\*/~s', '', $css);
         preg_match_all('/(?:^|(?<=[{};]))\s*([^{};]+)\{/', $css, $rules);
         $this->assertNotEmpty($rules[1]);

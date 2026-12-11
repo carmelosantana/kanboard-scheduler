@@ -112,8 +112,8 @@
                     <form method="post" action="<?= $this->url->href('SchedulerController', 'run', ['plugin' => 'SchedulerPlugin', 'dry_run' => '1']) ?>">
                         <?= $this->form->csrf() ?>
                         <button type="submit" class="btn"><?= t('Preview (dry run)') ?></button>
+                        <?= $this->url->icon('warning', t('Run now'), 'SchedulerController', 'confirmRun', ['plugin' => 'SchedulerPlugin'], false, 'js-modal-confirm btn btn-red') ?>
                     </form>
-                    <?= $this->modal->confirm('warning', t('Run now'), 'SchedulerController', 'confirmRun', ['plugin' => 'SchedulerPlugin']) ?>
                 </div>
             </div>
         </div>
