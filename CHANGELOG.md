@@ -2,6 +2,11 @@
 
 All notable changes to the SchedulerPlugin will be documented in this file.
 
+## 1.1.1 — 2026-12-11
+
+- The project sidebar toggle is a plain row, not a bordered button.
+- Run now is a red button beside Preview.
+
 ## 1.1.0 — 2026-11-30
 
 ### Changed
