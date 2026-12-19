@@ -48,4 +48,21 @@ class SchedulerLogModelTest extends Base
         $this->assertCount(1, $runs);
         $this->assertSame($second, (int) $runs[0]['id']);
     }
+
+    // Catches an ignored limit or offset, and a page that changes order.
+    public function testRunsAndMovesPage()
+    {
+        $m = new SchedulerLogModel($this->container);
+        $runs = [$m->createRun('cli', false), $m->createRun('cli', false), $m->createRun('cli', false)];
+        foreach ([41, 42, 43] as $task) {
+            $m->recordMove($runs[0], 7, $task, 1000, 2000, 'roll-forward');
+        }
+        $m->recordMove($runs[1], 7, 99, 1000, 2000, 'roll-forward');
+
+        $this->assertSame([$runs[1]], array_map('intval', array_column($m->getRecentRuns(1, 1), 'id')));
+        $this->assertSame([42, 43], array_map('intval', array_column($m->getMovesForRun($runs[0], 2, 1), 'task_id')));
+        $this->assertCount(3, $m->getMovesForRun($runs[0]));
+        $this->assertTrue($m->runExists($runs[2]));
+        $this->assertFalse($m->runExists($runs[2] + 1));
+    }
 }

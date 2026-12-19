@@ -42,19 +42,27 @@ class SchedulerLogModel extends Base
         ));
     }
 
-    public function getRecentRuns($limit = 50)
+    public function runExists($runId)
+    {
+        return $this->db->table(self::RUNS)->eq('id', (int) $runId)->exists();
+    }
+
+    public function getRecentRuns($limit = 50, $offset = 0)
     {
         return $this->db->table(self::RUNS)
             ->desc('id')
+            ->offset((int) $offset)
             ->limit((int) $limit)
             ->findAll();
     }
 
-    public function getMovesForRun($runId)
+    public function getMovesForRun($runId, $limit = null, $offset = 0)
     {
         return $this->db->table(self::MOVES)
             ->eq('run_id', (int) $runId)
             ->asc('id')
+            ->offset((int) $offset)
+            ->limit($limit)
             ->findAll();
     }
 }

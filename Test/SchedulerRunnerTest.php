@@ -194,4 +194,23 @@ class SchedulerRunnerTest extends Base
         $this->assertSame($ownerId, (int) $rows[0]['creator_id']);
         $this->assertSame($task, (int) $rows[0]['task_id']);
     }
+
+    // Catches checking only the opt-in flag, as `scheduler:run --project` did.
+    public function testClosedProjectIsUntouched()
+    {
+        $cfg = new SchedulerConfigModel($this->container);
+        $this->container['configModel']->save([SchedulerConfigModel::MASTER => '1', SchedulerConfigModel::WORKING_DAYS => '1,2,3,4,5,6,7']);
+        $p = new ProjectModel($this->container);
+        $pid = $p->create(['name' => 'Closed']);
+        $cfg->setProjectEnabled($pid, true);
+        $task = (new TaskCreationModel($this->container))->create(['project_id' => $pid, 'title' => 'overdue', 'date_due' => $this->midnight(5)]);
+        $p->disable($pid);
+
+        $result = (new SchedulerRunner($this->container))->run(['project_id' => $pid]);
+        $this->assertSame(0, $result['total_moved']);
+        $this->assertSame($this->midnight(5), (int) (new TaskFinderModel($this->container))->getById($task)['date_due']);
+
+        $p->enable($pid);
+        $this->assertSame(1, (new SchedulerRunner($this->container))->run(['project_id' => $pid])['total_moved']);
+    }
 }

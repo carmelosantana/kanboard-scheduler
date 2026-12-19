@@ -3,6 +3,7 @@
 namespace Kanboard\Plugin\SchedulerPlugin\Model;
 
 use Kanboard\Core\Base;
+use Kanboard\Model\ProjectModel;
 use Kanboard\Model\TaskModel;
 
 class SchedulerRunner extends Base
@@ -18,15 +19,11 @@ class SchedulerRunner extends Base
         $config = $this->schedulerConfigModel;
         $empty = array('run_id' => null, 'dry_run' => $dryRun, 'total_moved' => 0, 'projects' => array());
 
-        if (! $config->isMasterEnabled()) {
-            return $empty;
-        }
-
         // Resolve target projects.
         if ($projectId !== null) {
-            $projectIds = $config->isProjectEnabled($projectId) ? array($projectId) : array();
+            $projectIds = $this->notRunBecause($projectId) === null ? array($projectId) : array();
         } else {
-            $projectIds = $config->enabledProjectIds();
+            $projectIds = $config->isMasterEnabled() ? $config->enabledProjectIds() : array();
         }
         if (empty($projectIds)) {
             return $empty;
@@ -95,7 +92,7 @@ class SchedulerRunner extends Base
                         }
                     }
                     if ($creatorId <= 0) {
-                        $creatorId = (int) $this->db->table(\Kanboard\Model\ProjectModel::TABLE)
+                        $creatorId = (int) $this->db->table(ProjectModel::TABLE)
                             ->eq('id', (int) $pid)
                             ->findOneColumn('owner_id');
                     }
@@ -122,6 +119,24 @@ class SchedulerRunner extends Base
             'total_moved' => $totalMoved,
             'projects'    => $projectsOut,
         );
+    }
+
+    /**
+     * Why a sweep of this one project would do nothing at all, or null when it may run.
+     *
+     * @return string|null master_off, project_closed or project_off
+     */
+    public function notRunBecause($projectId)
+    {
+        if (! $this->schedulerConfigModel->isMasterEnabled()) {
+            return 'master_off';
+        }
+        $project = $this->projectModel->getById((int) $projectId);
+        if (empty($project) || (int) $project['is_active'] !== ProjectModel::ACTIVE) {
+            return 'project_closed';
+        }
+
+        return $this->schedulerConfigModel->isProjectEnabled($projectId) ? null : 'project_off';
     }
 
     /**

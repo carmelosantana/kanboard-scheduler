@@ -75,4 +75,17 @@ class SchedulerConfigModelTest extends Base
         $this->assertContains($recent, $ids);
         $this->assertNotContains($old, $ids);
     }
+
+    // Catches writing keys that were not given, and reading the old value back in the same request.
+    public function testSaveSettingsChangesOnlyWhatItIsGiven()
+    {
+        $m = new SchedulerConfigModel($this->container);
+        $m->saveSettings([SchedulerConfigModel::MASTER => true, SchedulerConfigModel::HOLIDAYS => '2026-12-25', SchedulerConfigModel::BADGE_DAYS => 8]);
+        $this->assertSame(8, $m->getBadgeDays());
+        $m->saveSettings([SchedulerConfigModel::BADGE_DAYS => 5]);
+        $this->assertSame(5, $m->getBadgeDays());
+        $this->assertTrue($m->isMasterEnabled());
+        $this->assertSame(['2026-12-25'], $m->getHolidays());
+        $this->assertSame(3, $this->container['db']->table('settings')->like('option', 'scheduler_%')->count());
+    }
 }
