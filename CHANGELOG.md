@@ -6,6 +6,7 @@ All notable changes to the SchedulerPlugin will be documented in this file.
 
 - Agents can preview and run the sweep on one project, read the log, change the sweep rules and opt a project in or out, through McpServer 0.7.0. The master switch stays with a person.
 - A sweep keeps the time of day a task was due. Outside UTC it used to shift by the UTC offset on every move.
+- Run now and Preview leave out tasks the admin may not update, when a custom project role limits them to assigned tasks.
 - `scheduler:run --project` leaves a closed project alone, as the daily sweep already did.
 - A second request that repeats installation now skips existing tables and indexes.
 

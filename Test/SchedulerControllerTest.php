@@ -57,6 +57,24 @@ class SchedulerControllerTest extends Base
         $this->assertCount(1, $this->container['db']->table('scheduler_moves')->findAll());
     }
 
+    // Catches Run now and Preview ignoring a custom role that may update only its assigned tasks.
+    public function testRunNowLeavesTasksTheAdminMayNotUpdate(): void
+    {
+        [$taskId, $due] = $this->createOverdueTask();
+        $project = $this->container['taskFinderModel']->getProjectId($taskId);
+        $role = $this->container['projectRoleModel']->create($project, 'Assigned only');
+        $this->container['projectRoleRestrictionModel']->create($project, $role, \Kanboard\Model\ProjectRoleRestrictionModel::RULE_TASK_UPDATE_ASSIGNED);
+        $this->container['projectUserRoleModel']->removeUser($project, 1);
+        $this->container['projectUserRoleModel']->addUser($project, 1, 'Assigned only');
+
+        $this->setRunRequest('POST', [], ['dry_run' => '1']);
+        (new SchedulerController($this->container))->run();
+        $this->assertSame('Dry run: 0 task(s) would be rescheduled.', $this->container['flash']->getMessage('success'));
+        $this->setRunRequest('POST', ['confirmed' => '1']);
+        (new SchedulerController($this->container))->run();
+        $this->assertSame($due, (int) $this->container['taskFinderModel']->getById($taskId)['date_due']);
+    }
+
     public function testManualDryRunProducesCountWithoutWriting(): void
     {
         [$taskId, $due] = $this->createOverdueTask();

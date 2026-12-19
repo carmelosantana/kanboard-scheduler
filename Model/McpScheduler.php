@@ -90,7 +90,7 @@ class McpScheduler extends Base
             ));
         }
 
-        $result = $this->schedulerRunner->run(array('project_id' => $projectId, 'trigger' => 'mcp'));
+        $result = $this->schedulerRunner->run(array('project_id' => $projectId, 'trigger' => 'mcp', 'as_person' => true));
         $moves = $this->movesOf($result, $projectId);
 
         return array(
@@ -224,7 +224,7 @@ class McpScheduler extends Base
 
     private function plannedMoves(int $projectId): array
     {
-        return $this->movesOf($this->schedulerRunner->run(array('project_id' => $projectId, 'dry_run' => true)), $projectId);
+        return $this->movesOf($this->schedulerRunner->run(array('project_id' => $projectId, 'dry_run' => true, 'as_person' => true)), $projectId);
     }
 
     private function movesOf(array $result, int $projectId): array

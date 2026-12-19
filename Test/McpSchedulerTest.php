@@ -333,4 +333,37 @@ class McpSchedulerTest extends Base
             $this->assertSame($local->setTime(22, 0)->format('c'), $move['new_due']);
         }
     }
+
+    /** Gives someone a custom role that may update only the tasks assigned to them. */
+    private function limitToAssignedTasks(string $name): void
+    {
+        $role = $this->container['projectRoleModel']->create($this->project, 'Assigned only '.$name);
+        $this->container['projectRoleRestrictionModel']->create($this->project, $role, \Kanboard\Model\ProjectRoleRestrictionModel::RULE_TASK_UPDATE_ASSIGNED);
+        $this->container['projectUserRoleModel']->removeUser($this->project, $this->users[$name]);
+        $this->container['projectUserRoleModel']->addUser($this->project, $this->users[$name], 'Assigned only '.$name);
+    }
+
+    // Catches a sweep that moves tasks its starter could not edit by hand, and a preview that promises them.
+    public function testACustomRoleLimitsTheSweepToAssignedTasks(): void
+    {
+        $this->switchOn($this->project);
+        $assigned = $this->overdue($this->project);
+        $this->container['db']->table('tasks')->eq('id', $assigned)->update(['owner_id' => $this->users['admin']]);
+        $foreign = $this->overdue($this->project);
+        $due = $this->due($foreign);
+
+        $this->limitToAssignedTasks('member');
+        $this->signIn('member');
+        $this->assertTrue($this->isDenied('runSweep', ['project_id' => $this->project]));
+        $this->assertSame([$due, $due], [$this->due($assigned), $this->due($foreign)]);
+
+        $this->limitToAssignedTasks('admin');
+        $this->signIn('admin');
+        $this->assertSame([$assigned], array_column($this->call('previewSweep', ['project_id' => $this->project])['moves'], 'task_id'));
+        $this->assertSame([$assigned], array_column($this->call('runSweep', ['project_id' => $this->project])['moves'], 'task_id'));
+        $this->assertSame($due, $this->due($foreign));
+
+        // The daily sweep and the CLI act for the project, not for a person.
+        $this->assertSame(1, $this->container['schedulerRunner']->run(['project_id' => $this->project])['total_moved']);
+    }
 }

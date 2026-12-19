@@ -153,9 +153,11 @@ scheduler with the rights of the person who issued their token. Nothing changes 
   project is off or the project is closed.
 - `scheduler_run` sweeps one project at a time. The caller must repeat the project id as `confirm`, and a sweep of
   more than 500 tasks is refused. Use the CLI for those. There is no undo, but `run_moves` keeps every old date.
+- A sweep started here or with **Run now** leaves out tasks that person may not update, when a custom project role
+  limits them to assigned tasks. The daily sweep and the CLI act for the project and move every overdue task.
 - `update` refuses values the settings page would quietly drop, such as weekday 8 or 31 February.
 - Only a person can turn the master switch on or off. Turning it on can start a sweep of every opted-in project.
-- A run with `finished: false` stopped part-way. Its `moved` count is null, and `run_moves` lists what it moved.
+- A run with `finished: false` stopped part-way, or is still going. Its `moved` count is null, and `run_moves` lists what it moved.
 
 `Test/e2e/mcp.sh` checks the tools over real MCP on a throwaway Kanboard.
 

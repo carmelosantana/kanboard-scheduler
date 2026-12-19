@@ -74,7 +74,7 @@ class SchedulerController extends BaseController
             throw new AccessForbiddenException();
         }
 
-        $result = $this->schedulerRunner->run(array('dry_run' => $dryRun, 'trigger' => 'manual'));
+        $result = $this->schedulerRunner->run(array('dry_run' => $dryRun, 'trigger' => 'manual', 'as_person' => true));
 
         if ($dryRun) {
             $this->flash->success(t('Dry run: %d task(s) would be rescheduled.', $result['total_moved']));
