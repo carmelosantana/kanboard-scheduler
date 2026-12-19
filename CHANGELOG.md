@@ -2,7 +2,7 @@
 
 All notable changes to the SchedulerPlugin will be documented in this file.
 
-## 1.2.0 — Unreleased
+## 1.2.0 — 2026-12-19
 
 - Agents can preview and run the sweep on one project, read the log, change the sweep rules and opt a project in or out, through McpServer 0.7.0. The master switch stays with a person.
 - A sweep keeps the time of day a task was due. Outside UTC it used to shift by the UTC offset on every move.
