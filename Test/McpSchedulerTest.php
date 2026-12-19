@@ -232,7 +232,9 @@ class McpSchedulerTest extends Base
         $this->assertCount(200, $this->call('previewSweep', ['project_id' => $this->project, 'limit' => 200])['moves']);
 
         $this->container['db']->table('tasks')->eq('id', $row['id'])->remove();
+        $started = microtime(true);
         $run = $this->call('runSweep', ['project_id' => $this->project]);
+        $this->assertLessThan(30, microtime(true) - $started, 'the largest sweep must end well inside one request');
         $this->assertSame([500, 50, true], [$run['moved'], count($run['moves']), $run['truncated']]);
 
         $page = $this->call('listRunMoves', ['run_id' => $run['run_id']]);
