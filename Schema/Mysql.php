@@ -9,7 +9,7 @@ const VERSION = 1;
 function version_1(PDO $pdo)
 {
     $pdo->exec("
-        CREATE TABLE scheduler_runs (
+        CREATE TABLE IF NOT EXISTS scheduler_runs (
             id INT NOT NULL AUTO_INCREMENT,
             started_at INT NOT NULL DEFAULT 0,
             finished_at INT NOT NULL DEFAULT 0,
@@ -21,7 +21,7 @@ function version_1(PDO $pdo)
     ");
 
     $pdo->exec("
-        CREATE TABLE scheduler_moves (
+        CREATE TABLE IF NOT EXISTS scheduler_moves (
             id INT NOT NULL AUTO_INCREMENT,
             run_id INT NOT NULL DEFAULT 0,
             project_id INT NOT NULL DEFAULT 0,

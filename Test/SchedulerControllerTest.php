@@ -57,6 +57,24 @@ class SchedulerControllerTest extends Base
         $this->assertCount(1, $this->container['db']->table('scheduler_moves')->findAll());
     }
 
+    // Catches Run now and Preview ignoring a custom role that may update only its assigned tasks.
+    public function testRunNowLeavesTasksTheAdminMayNotUpdate(): void
+    {
+        [$taskId, $due] = $this->createOverdueTask();
+        $project = $this->container['taskFinderModel']->getProjectId($taskId);
+        $role = $this->container['projectRoleModel']->create($project, 'Assigned only');
+        $this->container['projectRoleRestrictionModel']->create($project, $role, \Kanboard\Model\ProjectRoleRestrictionModel::RULE_TASK_UPDATE_ASSIGNED);
+        $this->container['projectUserRoleModel']->removeUser($project, 1);
+        $this->container['projectUserRoleModel']->addUser($project, 1, 'Assigned only');
+
+        $this->setRunRequest('POST', [], ['dry_run' => '1']);
+        (new SchedulerController($this->container))->run();
+        $this->assertSame('Dry run: 0 task(s) would be rescheduled.', $this->container['flash']->getMessage('success'));
+        $this->setRunRequest('POST', ['confirmed' => '1']);
+        (new SchedulerController($this->container))->run();
+        $this->assertSame($due, (int) $this->container['taskFinderModel']->getById($taskId)['date_due']);
+    }
+
     public function testManualDryRunProducesCountWithoutWriting(): void
     {
         [$taskId, $due] = $this->createOverdueTask();
@@ -98,5 +116,59 @@ class SchedulerControllerTest extends Base
             'SCRIPT_NAME' => '/index.php',
         ], $query, $post);
         $this->container['response'] = $this->createMock(Response::class);
+    }
+
+    // Catches losing a form default, or a checkbox left out of the form no longer turning its setting off.
+    public function testSaveKeepsTheFormsRules(): void
+    {
+        $config = $this->container['schedulerConfigModel'];
+        $this->setRunRequest('POST', [
+            'master' => '1', 'target_hour' => '99', 'working_days' => ' 1,2 ', 'holidays' => "2026-12-25\nnonsense\n",
+            'declump' => '-4', 'badge_days' => '9', 'post_activity' => '1',
+        ]);
+        (new SchedulerController($this->container))->save();
+        $this->assertSame([true, 23, [1, 2], ['2026-12-25'], 0, 9, false, true], [
+            $config->isMasterEnabled(), $config->getTargetHour(), $config->getWorkingDays(), $config->getHolidays(),
+            $config->getDeclumpThreshold(), $config->getBadgeDays(), $config->respectBlocks(), $config->postToActivity(),
+        ]);
+
+        $this->setRunRequest('POST');
+        (new SchedulerController($this->container))->save();
+        $this->assertSame([false, 2, [1, 2, 3, 4, 5], [], 0, 3, false, false], [
+            $config->isMasterEnabled(), $config->getTargetHour(), $config->getWorkingDays(), $config->getHolidays(),
+            $config->getDeclumpThreshold(), $config->getBadgeDays(), $config->respectBlocks(), $config->postToActivity(),
+        ]);
+    }
+
+    // Catches a toggle rule that lets in anyone but this project's manager or an app admin.
+    public function testToggleIsForTheProjectsManagerOrAnAdmin(): void
+    {
+        $project = (new ProjectModel($this->container))->create(['name' => 'P']);
+        $other = (new ProjectModel($this->container))->create(['name' => 'Other']);
+        $users = $this->container['userModel'];
+        $roles = $this->container['projectUserRoleModel'];
+        $may = [];
+        foreach (['manager' => 'project-manager', 'member' => 'project-member', 'viewer' => 'project-viewer'] as $name => $role) {
+            $roles->addUser($project, $ids[$name] = $users->create(['username' => $name]), $role);
+        }
+        $roles->addUser($other, $ids['foreign'] = $users->create(['username' => 'foreign']), 'project-manager');
+        $ids['admin'] = 1;
+        foreach ($ids as $name => $id) {
+            $before = $this->container['schedulerConfigModel']->isProjectEnabled($project);
+            $this->setRunRequest('GET', [], ['project_id' => (string) $project]);
+            $this->container['userSession']->initialize($users->getById($id));
+            $this->container['request'] = new Request($this->container, ['REQUEST_METHOD' => 'POST', 'SCRIPT_NAME' => '/index.php'],
+                ['project_id' => (string) $project], ['csrf_token' => $this->container['token']->getCSRFToken()]);
+            try {
+                (new SchedulerController($this->container))->toggleProject();
+            } catch (AccessForbiddenException) {
+            }
+            $may[$name] = $this->container['schedulerConfigModel']->isProjectEnabled($project) !== $before;
+        }
+        $this->assertSame(['manager' => true, 'member' => false, 'viewer' => false, 'foreign' => false, 'admin' => true], $may);
+
+        $this->setRunRequest('POST', [], ['project_id' => '9999']);
+        $this->expectException(AccessForbiddenException::class);
+        (new SchedulerController($this->container))->toggleProject();
     }
 }

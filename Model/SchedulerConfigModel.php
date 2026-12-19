@@ -3,6 +3,7 @@
 namespace Kanboard\Plugin\SchedulerPlugin\Model;
 
 use Kanboard\Core\Base;
+use Kanboard\Core\Security\Role;
 use Kanboard\Model\ConfigModel;
 use PDO;
 use Kanboard\Model\ProjectModel;
@@ -84,6 +85,27 @@ class SchedulerConfigModel extends Base
         return max(0, (int) $this->configModel->get(self::BADGE_DAYS, '3'));
     }
 
+    /**
+     * Save the given settings, keyed by the constants above, and leave the others alone.
+     */
+    public function saveSettings(array $changes)
+    {
+        $values = array();
+        foreach ($changes as $key => $value) {
+            $values[$key] = match ($key) {
+                self::MASTER, self::RESPECT_BLOCKS, self::POST_ACTIVITY => $value ? '1' : '0',
+                self::TARGET_HOUR => (string) max(0, min(23, (int) $value)),
+                self::DECLUMP, self::BADGE_DAYS => (string) max(0, (int) $value),
+                self::WORKING_DAYS, self::HOLIDAYS => trim($value),
+            };
+        }
+
+        $saved = $this->configModel->save($values);
+        $this->memoryCache->flush(); // see setLastRun()
+
+        return $saved;
+    }
+
     public function getLastRun()
     {
         return $this->configModel->get(self::LAST_RUN, '');
@@ -141,6 +163,20 @@ class SchedulerConfigModel extends Base
     public function setProjectEnabled($projectId, $on)
     {
         $this->projectMetadataModel->save((int) $projectId, array(self::PROJECT_META => $on ? '1' : '0'));
+    }
+
+    /**
+     * Whether the signed-in person may opt this project in or out: its manager, or an app admin.
+     */
+    public function mayToggle($projectId)
+    {
+        $projectId = (int) $projectId;
+        if (! $this->userSession->isLogged() || empty($this->projectModel->getById($projectId))) {
+            return false;
+        }
+
+        return $this->userSession->isAdmin()
+            || $this->projectUserRoleModel->getUserRole($projectId, $this->userSession->getId()) === Role::PROJECT_MANAGER;
     }
 
     /**

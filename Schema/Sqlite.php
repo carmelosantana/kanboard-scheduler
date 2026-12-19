@@ -9,7 +9,7 @@ const VERSION = 1;
 function version_1(PDO $pdo)
 {
     $pdo->exec('
-        CREATE TABLE scheduler_runs (
+        CREATE TABLE IF NOT EXISTS scheduler_runs (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             started_at INTEGER NOT NULL DEFAULT 0,
             finished_at INTEGER NOT NULL DEFAULT 0,
@@ -20,7 +20,7 @@ function version_1(PDO $pdo)
     ');
 
     $pdo->exec('
-        CREATE TABLE scheduler_moves (
+        CREATE TABLE IF NOT EXISTS scheduler_moves (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             run_id INTEGER NOT NULL DEFAULT 0,
             project_id INTEGER NOT NULL DEFAULT 0,
@@ -31,5 +31,5 @@ function version_1(PDO $pdo)
         )
     ');
 
-    $pdo->exec('CREATE INDEX scheduler_moves_run_idx ON scheduler_moves(run_id)');
+    $pdo->exec('CREATE INDEX IF NOT EXISTS scheduler_moves_run_idx ON scheduler_moves(run_id)');
 }

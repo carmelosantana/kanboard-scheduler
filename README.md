@@ -33,7 +33,8 @@ For each overdue task, in order:
    skipped-blocked`). No DependencyPlugin, or the setting is off, and this
    step is a no-op.
 2. **Snap-to-today** — the task's target day starts at today's date,
-   preserving the task's original time-of-day (only the day changes).
+   preserving the task's original time-of-day (only the day changes). Days and
+   times follow the timezone of whoever starts the sweep.
 3. **Working-days** — if today isn't a configured working day (or is a
    configured holiday), the target day advances to the next working day.
 4. **De-clump** — if a de-clump threshold is set (> 0), and the target day
@@ -68,7 +69,7 @@ started.
    writing.
 3. **CLI** — `./cli scheduler:run [--dry-run] [--project=ID]`. Runs for all
    opted-in projects, or a single project if `--project` is given and that
-   project is opted in (otherwise nothing runs). Prints a one-line summary
+   project is open and opted in (otherwise nothing runs). Prints a one-line summary
    plus a per-project move count.
 
 ## Audit log
@@ -76,7 +77,7 @@ started.
 Every non-dry-run run writes to two tables:
 
 - **`scheduler_runs`** — one row per run: `started_at`, `finished_at`,
-  `trigger` (`web`/`manual`/`cli`), `moved_count`, `is_dry_run`.
+  `trigger` (`web`/`manual`/`cli`/`mcp`), `moved_count`, `is_dry_run`.
 - **`scheduler_moves`** — one row per task actually moved: `run_id`,
   `project_id`, `task_id`, `old_date`, `new_date`, `reason`.
 
@@ -136,6 +137,30 @@ fatal.
   Without CalendarPlugin installed, nothing ever reads that container key,
   so the decorator registration is inert.
 
+## MCP tools
+
+With [McpServer](https://github.com/carmelosantana/kanboard-mcp-server) 0.7.0 or later, agents can use the
+scheduler with the rights of the person who issued their token. Nothing changes when McpServer is absent.
+
+| Tool | Actions | Who | Endpoint |
+|---|---|---|---|
+| `scheduler_sweeps` (read-only) | `settings`, `preview`, `runs`, `run_moves` | App admin | `/mcp/admin` |
+| `scheduler_settings` | `update` | App admin | `/mcp/admin` |
+| `scheduler_project` | `set_enabled` | Project manager or app admin | `/mcp`, `/mcp/admin` |
+| `scheduler_run` | `run` | App admin | `/mcp/admin` |
+
+- `preview` writes nothing. When it finds no moves, `not_run_because` says whether the scheduler is off, the
+  project is off or the project is closed.
+- `scheduler_run` sweeps one project at a time. The caller must repeat the project id as `confirm`, and a sweep of
+  more than 500 tasks is refused. Use the CLI for those. There is no undo, but `run_moves` keeps every old date.
+- A sweep started here or with **Run now** leaves out tasks that person may not update, when a custom project role
+  limits them to assigned tasks. The daily sweep and the CLI act for the project and move every overdue task.
+- `update` refuses values the settings page would quietly drop, such as weekday 8 or 31 February.
+- Only a person can turn the master switch on or off. Turning it on can start a sweep of every opted-in project.
+- A run with `finished: false` stopped part-way, or is still going. Its `moved` count is null, and `run_moves` lists what it moved.
+
+`Test/e2e/mcp.sh` checks the tools over real MCP on a throwaway Kanboard.
+
 ## Safety notes
 
 - **Opt-in everywhere** — master switch off by default, per-project toggle
@@ -176,6 +201,7 @@ least one project.
 
 - Kanboard >= 1.2.47
 - PHP >= 8.4
+- Optional: **McpServer >= 0.7.0** for the MCP tools
 - Optional: **DependencyPlugin** for skip-blocked behavior (soft dependency)
 - Optional: **CalendarPlugin >= 1.1.0** for the ⏰ auto-moved badge (soft
   dependency, same `calendarEventDecorators` hook DependencyPlugin uses)

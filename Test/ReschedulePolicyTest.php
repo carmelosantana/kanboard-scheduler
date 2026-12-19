@@ -127,4 +127,30 @@ class ReschedulePolicyTest extends Base
         $this->assertSame(10, $moves[0]['task_id']);
         $this->assertSame(20, $moves[1]['task_id']);
     }
+
+    // Catches taking the time of day in UTC, or adding it to midnight as seconds across a clock change.
+    public function testKeepsTheLocalTimeOfDay()
+    {
+        $before = date_default_timezone_get();
+        try {
+            foreach ([
+                ['America/New_York', '2026-12-10 17:30', '2026-12-18', '2026-12-18 17:30'],
+                ['America/New_York', '2026-12-10 22:00', '2026-12-18', '2026-12-18 22:00'],
+                ['Europe/Paris', '2026-12-10 00:00', '2026-12-18', '2026-12-18 00:00'],
+                ['UTC', '2026-12-10 17:30', '2026-12-18', '2026-12-18 17:30'],
+                // Clocks change on the target day itself: Sunday 1 November and Sunday 8 March 2026.
+                ['America/New_York', '2026-10-28 17:30', '2026-11-01', '2026-11-01 17:30'],
+                ['America/New_York', '2026-03-04 17:30', '2026-03-08', '2026-03-08 17:30'],
+                // Due on a day when the clocks changed.
+                ['America/New_York', '2026-03-08 17:30', '2026-03-12', '2026-03-12 17:30'],
+            ] as [$timezone, $due, $today, $expected]) {
+                date_default_timezone_set($timezone);
+                $moves = (new ReschedulePolicy([1, 2, 3, 4, 5, 6, 7], [], 0, true))
+                    ->plan([['id' => 1, 'date_due' => strtotime($due)]], $this->midnight($today), [], []);
+                $this->assertSame($expected, date('Y-m-d H:i', $moves[0]['new_date']), "$timezone $due");
+            }
+        } finally {
+            date_default_timezone_set($before);
+        }
+    }
 }

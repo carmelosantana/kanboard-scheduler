@@ -87,9 +87,26 @@ class Plugin extends Base
         );
     }
 
+    /**
+     * Called by McpServer when it is installed; see mcp-tools.json.
+     */
+    public function getMcpHandlers(): array
+    {
+        $tools = new \Kanboard\Plugin\SchedulerPlugin\Model\McpScheduler($this->container);
+        return array(
+            'readSettings'      => $tools->readSettings(...),
+            'previewSweep'      => $tools->previewSweep(...),
+            'listRuns'          => $tools->listRuns(...),
+            'listRunMoves'      => $tools->listRunMoves(...),
+            'updateSettings'    => $tools->updateSettings(...),
+            'setProjectEnabled' => $tools->setProjectEnabled(...),
+            'runSweep'          => $tools->runSweep(...),
+        );
+    }
+
     public function getPluginName()        { return 'SchedulerPlugin'; }
     public function getPluginAuthor()      { return 'Carmelo Santana'; }
-    public function getPluginVersion()     { return '1.1.1'; }
+    public function getPluginVersion()     { return '1.2.0'; }
     public function getPluginDescription() { return 'Automatically roll overdue tasks forward: per-project opt-in, working-days and de-clump policies, audit log, calendar badge.'; }
     public function getPluginHomepage()    { return 'https://github.com/carmelosantana/kanboard-scheduler'; }
     public function getPluginLicense()     { return 'MIT'; }

@@ -40,15 +40,15 @@ class SchedulerController extends BaseController
         $this->checkCSRFForm();
         $v = $this->request->getValues();
 
-        $this->configModel->save(array(
-            SchedulerConfigModel::MASTER         => empty($v['master']) ? '0' : '1',
-            SchedulerConfigModel::TARGET_HOUR    => (string) max(0, min(23, (int) ($v['target_hour'] ?? 2))),
-            SchedulerConfigModel::WORKING_DAYS   => trim($v['working_days'] ?? '1,2,3,4,5'),
-            SchedulerConfigModel::HOLIDAYS       => trim($v['holidays'] ?? ''),
-            SchedulerConfigModel::DECLUMP        => (string) max(0, (int) ($v['declump'] ?? 0)),
-            SchedulerConfigModel::RESPECT_BLOCKS => empty($v['respect_blocks']) ? '0' : '1',
-            SchedulerConfigModel::POST_ACTIVITY  => empty($v['post_activity']) ? '0' : '1',
-            SchedulerConfigModel::BADGE_DAYS     => (string) max(0, (int) ($v['badge_days'] ?? 3)),
+        $this->schedulerConfigModel->saveSettings(array(
+            SchedulerConfigModel::MASTER         => ! empty($v['master']),
+            SchedulerConfigModel::TARGET_HOUR    => $v['target_hour'] ?? 2,
+            SchedulerConfigModel::WORKING_DAYS   => $v['working_days'] ?? '1,2,3,4,5',
+            SchedulerConfigModel::HOLIDAYS       => $v['holidays'] ?? '',
+            SchedulerConfigModel::DECLUMP        => $v['declump'] ?? 0,
+            SchedulerConfigModel::RESPECT_BLOCKS => ! empty($v['respect_blocks']),
+            SchedulerConfigModel::POST_ACTIVITY  => ! empty($v['post_activity']),
+            SchedulerConfigModel::BADGE_DAYS     => $v['badge_days'] ?? 3,
         ));
 
         $this->flash->success(t('Settings saved successfully.'));
@@ -74,7 +74,7 @@ class SchedulerController extends BaseController
             throw new AccessForbiddenException();
         }
 
-        $result = $this->schedulerRunner->run(array('dry_run' => $dryRun, 'trigger' => 'manual'));
+        $result = $this->schedulerRunner->run(array('dry_run' => $dryRun, 'trigger' => 'manual', 'as_person' => true));
 
         if ($dryRun) {
             $this->flash->success(t('Dry run: %d task(s) would be rescheduled.', $result['total_moved']));
@@ -108,14 +108,7 @@ class SchedulerController extends BaseController
     public function toggleProject()
     {
         $projectId = $this->request->getIntegerParam('project_id');
-        $project = $this->projectModel->getById($projectId);
-        if (empty($project)) {
-            throw new AccessForbiddenException();
-        }
-
-        // Manager or admin on THIS project.
-        if (! $this->userSession->isAdmin() &&
-            $this->projectUserRoleModel->getUserRole($projectId, $this->userSession->getId()) !== \Kanboard\Core\Security\Role::PROJECT_MANAGER) {
+        if (! $this->schedulerConfigModel->mayToggle($projectId)) {
             throw new AccessForbiddenException();
         }
 

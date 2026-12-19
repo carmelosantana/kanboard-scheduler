@@ -3,12 +3,17 @@
 namespace Kanboard\Plugin\SchedulerPlugin\Model;
 
 use Kanboard\Core\Base;
+use Kanboard\Model\ProjectModel;
 use Kanboard\Model\TaskModel;
 
 class SchedulerRunner extends Base
 {
     const EVENT_NAME = 'scheduler.tasks.rescheduled';
 
+    /**
+     * Options: dry_run, project_id, trigger, and as_person for a sweep someone starts by hand. That one
+     * leaves out tasks the signed-in person may not update. The daily sweep and the CLI act for the project.
+     */
     public function run(array $options = array())
     {
         $dryRun    = ! empty($options['dry_run']);
@@ -18,15 +23,11 @@ class SchedulerRunner extends Base
         $config = $this->schedulerConfigModel;
         $empty = array('run_id' => null, 'dry_run' => $dryRun, 'total_moved' => 0, 'projects' => array());
 
-        if (! $config->isMasterEnabled()) {
-            return $empty;
-        }
-
         // Resolve target projects.
         if ($projectId !== null) {
-            $projectIds = $config->isProjectEnabled($projectId) ? array($projectId) : array();
+            $projectIds = $this->notRunBecause($projectId) === null ? array($projectId) : array();
         } else {
-            $projectIds = $config->enabledProjectIds();
+            $projectIds = $config->isMasterEnabled() ? $config->enabledProjectIds() : array();
         }
         if (empty($projectIds)) {
             return $empty;
@@ -51,6 +52,9 @@ class SchedulerRunner extends Base
 
         foreach ($projectIds as $pid) {
             $tasks = $this->overdueTasks($pid, $todayMidnight);
+            if (! empty($options['as_person'])) {
+                $tasks = array_filter($tasks, array($this, 'mayUpdate'));
+            }
             if (empty($tasks)) {
                 continue;
             }
@@ -95,7 +99,7 @@ class SchedulerRunner extends Base
                         }
                     }
                     if ($creatorId <= 0) {
-                        $creatorId = (int) $this->db->table(\Kanboard\Model\ProjectModel::TABLE)
+                        $creatorId = (int) $this->db->table(ProjectModel::TABLE)
                             ->eq('id', (int) $pid)
                             ->findOneColumn('owner_id');
                     }
@@ -125,19 +129,46 @@ class SchedulerRunner extends Base
     }
 
     /**
+     * Why a sweep of this one project would do nothing at all, or null when it may run.
+     *
+     * @return string|null master_off, project_closed or project_off
+     */
+    public function notRunBecause($projectId)
+    {
+        if (! $this->schedulerConfigModel->isMasterEnabled()) {
+            return 'master_off';
+        }
+        $project = $this->projectModel->getById((int) $projectId);
+        if (empty($project) || (int) $project['is_active'] !== ProjectModel::ACTIVE) {
+            return 'project_closed';
+        }
+
+        return $this->schedulerConfigModel->isProjectEnabled($projectId) ? null : 'project_off';
+    }
+
+    /**
      * Overdue = open, has a due date, strictly before today's midnight.
      *
-     * @return array list of ['id','date_due']
+     * @return array list of ['id','date_due','project_id','owner_id']
      */
     private function overdueTasks($projectId, $todayMidnight)
     {
         return $this->db->table(TaskModel::TABLE)
-            ->columns('id', 'date_due')
+            ->columns('id', 'date_due', 'project_id', 'owner_id')
             ->eq('project_id', (int) $projectId)
             ->eq('is_active', TaskModel::STATUS_OPEN)
             ->neq('date_due', 0)
             ->lt('date_due', $todayMidnight)
             ->findAll();
+    }
+
+    /**
+     * Core's rule for editing a task, with a custom role's "only assigned tasks" limit.
+     */
+    private function mayUpdate(array $task)
+    {
+        return $this->helper->user->hasProjectAccess('TaskModificationController', 'edit', $task['project_id'])
+            && $this->helper->projectRole->canUpdateTask($task);
     }
 
     /**
