@@ -1,0 +1,74 @@
+{
+    "plugin": "SchedulerPlugin",
+    "version": "1.2.0",
+    "tools": [
+        {
+            "name": "scheduler_sweeps",
+            "title": "Scheduler overdue sweeps",
+            "description": "Scheduler: preview which overdue tasks a sweep would move in one project, list past runs and their moves, or read the sweep settings. A sweep gives open overdue tasks a new due date, today or the next working day. Use preview before scheduler_run. If preview moves nothing, not_run_because says whether the master switch or the project is off. App admin only.",
+            "profiles": ["admin"],
+            "readTokens": true,
+            "annotations": {"readOnlyHint": true},
+            "argumentSchemas": {
+                "project_id": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+                "run_id": {"type": "integer", "minimum": 1, "maximum": 2147483647, "description": "From runs or scheduler_run."},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 200, "description": "Rows to return. Default 50."},
+                "offset": {"type": "integer", "minimum": 0, "maximum": 2147483647, "description": "Rows to skip: next_offset from the previous page."}
+            },
+            "actions": [
+                {"name": "settings", "handler": "readSettings", "params": {"required": [], "optional": []}, "errors": []},
+                {"name": "preview", "handler": "previewSweep", "params": {"required": ["project_id"], "optional": ["limit"]}, "errors": []},
+                {"name": "runs", "handler": "listRuns", "params": {"required": [], "optional": ["limit", "offset"]}, "errors": []},
+                {"name": "run_moves", "handler": "listRunMoves", "params": {"required": ["run_id"], "optional": ["limit", "offset"]}, "errors": []}
+            ]
+        },
+        {
+            "name": "scheduler_settings",
+            "title": "Scheduler sweep rules",
+            "description": "Scheduler: update the rules the overdue sweep follows on every opted-in project, such as working days, holidays and the most tasks per day. Settings you leave out keep their value. Lists replace the whole stored list. App admin only. A person turns the scheduler itself on or off in Settings > Scheduler.",
+            "profiles": ["admin"],
+            "annotations": {"readOnlyHint": false},
+            "argumentSchemas": {
+                "target_hour": {"type": "integer", "minimum": 0, "maximum": 23, "description": "Hour of day after which the daily sweep may start."},
+                "working_days": {"type": "array", "items": {"type": "integer"}, "maxItems": 7, "description": "ISO weekdays, 1 Monday to 7 Sunday."},
+                "holidays": {"type": "array", "items": {"type": "string"}, "maxItems": 200, "description": "Dates as YYYY-MM-DD. An empty list removes all."},
+                "max_tasks_per_day": {"type": "integer", "minimum": 0, "maximum": 1000, "description": "Spread moved tasks past this many per day. 0 turns it off."},
+                "skip_blocked": {"type": "boolean", "description": "Leave tasks with open blockers alone. Needs DependencyPlugin."},
+                "post_activity": {"type": "boolean", "description": "Post one summary per project to its activity."},
+                "badge_days": {"type": "integer", "minimum": 0, "maximum": 365, "description": "Days the calendar shows the moved badge."}
+            },
+            "actions": [
+                {"name": "update", "handler": "updateSettings", "params": {"required": [], "optional": ["target_hour", "working_days", "holidays", "max_tasks_per_day", "skip_blocked", "post_activity", "badge_days"]}, "errors": []}
+            ]
+        },
+        {
+            "name": "scheduler_project",
+            "title": "Scheduler project opt-in",
+            "description": "Scheduler: turn automatic rescheduling of overdue tasks on or off for one project. When it is on and the scheduler's master switch is on, the next daily sweep changes due dates on that project. Needs project manager or app admin. The result says whether the master switch is on.",
+            "profiles": ["full", "admin"],
+            "annotations": {"readOnlyHint": false},
+            "argumentSchemas": {
+                "project_id": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+                "enabled": {"type": "boolean"}
+            },
+            "actions": [
+                {"name": "set_enabled", "handler": "setProjectEnabled", "params": {"required": ["project_id", "enabled"], "optional": []}, "errors": []}
+            ]
+        },
+        {
+            "name": "scheduler_run",
+            "title": "Scheduler run sweep now",
+            "description": "Scheduler: run the overdue sweep now on one project. It overwrites the due dates of open overdue tasks there and has no undo, though the log keeps the old dates. Call scheduler_sweeps preview first and show the result to the person. The scheduler and the project must both be on. App admin only, and refused above 500 moves.",
+            "profiles": ["admin"],
+            "annotations": {"readOnlyHint": false, "destructiveHint": true},
+            "confirm": "project_id",
+            "argumentSchemas": {
+                "project_id": {"type": "integer", "minimum": 1, "maximum": 2147483647}
+            },
+            "actions": [
+                {"name": "run", "handler": "runSweep", "params": {"required": ["project_id"], "optional": []}, "errors": []}
+            ]
+        }
+    ],
+    "errors": {}
+}
