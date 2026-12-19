@@ -65,11 +65,6 @@ class ReschedulePolicy
                 continue;
             }
 
-            // Preserve original time-of-day across the day change.
-            $oldMidnight = (int) (new \DateTime('@'.$oldDate))
-                ->setTime(0, 0, 0)->getTimestamp();
-            $timeOfDay = $oldDate - $oldMidnight;
-
             $reason = 'roll-forward';
             $targetDay = $todayMidnight; // snap-to-today
 
@@ -88,7 +83,10 @@ class ReschedulePolicy
                 }
             }
 
-            $newDate = $targetDay + $timeOfDay;
+            // Keep the local time of day, also when the clocks change in between.
+            $newDate = (new \DateTime())->setTimestamp($targetDay)
+                ->setTime((int) date('G', $oldDate), (int) date('i', $oldDate), (int) date('s', $oldDate))
+                ->getTimestamp();
 
             if (date('Y-m-d', $newDate) === date('Y-m-d', $oldDate)) {
                 $moves[] = $this->result($taskId, $oldDate, $oldDate, 'noop', false);

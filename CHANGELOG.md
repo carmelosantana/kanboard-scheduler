@@ -2,8 +2,9 @@
 
 All notable changes to the SchedulerPlugin will be documented in this file.
 
-## Unreleased
+## 1.2.0 — Unreleased
 
+- A sweep keeps the time of day a task was due. Outside UTC it used to shift by the UTC offset on every move.
 - A second request that repeats installation now skips existing tables and indexes.
 
 ## 1.1.1 — 2026-12-11
